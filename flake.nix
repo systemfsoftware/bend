@@ -55,6 +55,9 @@
             mainProgram = "bend";
           };
         };
+      } // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.isLinux && pkgs.stdenv.hostPlatform.isx86_64) {
+        # bend with BendTT, the kernel `bend --verdict` re-checks every proof with, built here so the cache serves it.
+        bend-with-bendtt = pkgs.callPackage ./nix/bendtt.nix { bend = self.packages.x86_64-linux.default; };
       });
       apps = each (pkgs: archive: {
         default = {
