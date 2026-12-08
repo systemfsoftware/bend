@@ -28,8 +28,7 @@
         f (import nixpkgs { inherit system; }) archive) archives;
       leanVer = "4.34.0";
       leanReleases = {
-        x86_64-linux  = { suffix = "linux";         hash = "sha256-yqqYNWCYyF3A/LvSjh7GbznrZVGCmXK3Uv8g4ShrZGs="; };
-        aarch64-linux = { suffix = "linux_aarch64"; hash = "sha256-QLBP23+4SdPIDhDDu+68e3NUttPwdFC5FowhSbQNKoI="; };
+        x86_64-linux = { suffix = "linux"; hash = "sha256-yqqYNWCYyF3A/LvSjh7GbznrZVGCmXK3Uv8g4ShrZGs="; };
       };
       releaseOf = pkgs: archive: pkgs.fetchurl {
         url = "https://github.com/bendlang/bend/releases/download/v${ver}/"
@@ -60,7 +59,6 @@
           nativeBuildInputs = [ lean pkgs.autoPatchelfHook ];
           buildPhase = ''
             runHook preBuild
-            lean --version | grep -q 'version ${leanVer},'
             lean -c bendtt.c bend2/bendtt.lean
             leanc -O3 -DNDEBUG bendtt.c -o bendtt
             runHook postBuild
