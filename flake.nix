@@ -26,16 +26,60 @@
       };
       each = f: nixpkgs.lib.mapAttrs (system: archive:
         f (import nixpkgs { inherit system; }) archive) archives;
+      leanVer = "4.34.0";
+      leanReleases = {
+        x86_64-linux = { suffix = "linux"; hash = "sha256-yqqYNWCYyF3A/LvSjh7GbznrZVGCmXK3Uv8g4ShrZGs="; };
+      };
+      releaseOf = pkgs: archive: pkgs.fetchurl {
+        url = "https://github.com/bendlang/bend/releases/download/v${ver}/"
+          + "bend-${ver}-${archive.target}.tar.gz";
+        inherit (archive) sha256;
+      };
+      bendttOf = pkgs: archive:
+        let
+          release = leanReleases.${pkgs.stdenv.hostPlatform.system};
+          lean = pkgs.stdenv.mkDerivation {
+            pname = "lean4-bin";
+            version = leanVer;
+            src = pkgs.fetchurl {
+              url = "https://github.com/leanprover/lean4/releases/download/v${leanVer}/"
+                + "lean-${leanVer}-${release.suffix}.tar.zst";
+              inherit (release) hash;
+            };
+            nativeBuildInputs = [ pkgs.autoPatchelfHook pkgs.zstd ];
+            dontConfigure = true;
+            dontBuild = true;
+            dontStrip = true;
+            installPhase = "mkdir -p $out && cp -r . $out";
+          };
+        in pkgs.stdenv.mkDerivation {
+          pname = "bendtt";
+          version = ver;
+          src = releaseOf pkgs archive;
+          nativeBuildInputs = [ lean pkgs.autoPatchelfHook ];
+          buildPhase = ''
+            runHook preBuild
+            lean -c bendtt.c bend2/bendtt.lean
+            leanc -O3 -DNDEBUG bendtt.c -o bendtt
+            runHook postBuild
+          '';
+          installPhase = "install -Dm755 bendtt $out/bin/bendtt";
+          meta = {
+            description = "BendTT, the kernel bend --verdict runs, built with Lean ${leanVer}";
+            license = pkgs.lib.licenses.asl20;
+            mainProgram = "bendtt";
+          };
+        };
     in {
-      packages = each (pkgs: archive: {
+      packages = each (pkgs: archive:
+        let
+          hasKernel = leanReleases ? ${pkgs.stdenv.hostPlatform.system};
+          bendtt = bendttOf pkgs archive;
+        in pkgs.lib.optionalAttrs hasKernel { inherit bendtt; } // {
         default = pkgs.stdenv.mkDerivation {
           pname = "bend";
           version = ver;
-          src = pkgs.fetchurl {
-            url = "https://github.com/bendlang/bend/releases/download/v${ver}/"
-              + "bend-${ver}-${archive.target}.tar.gz";
-            inherit (archive) sha256;
-          };
+          src = releaseOf pkgs archive;
           nativeBuildInputs = [ pkgs.makeWrapper ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.autoPatchelfHook;
           dontBuild = true;
@@ -46,7 +90,8 @@
             makeWrapper $out/libexec/bend/bin/bend $out/bin/bend \
               ${if pkgs.stdenv.hostPlatform.isLinux
                 then ''--prefix PATH : "${pkgs.lib.makeBinPath [ pkgs.clang ]}"''
-                else "--set-default CC /usr/bin/clang"}
+                else "--set-default CC /usr/bin/clang"} \
+              ${pkgs.lib.optionalString hasKernel "--set-default BENDTT ${bendtt}/bin/bendtt"}
           '';
           meta = {
             description = "Bend: C speed, CUDA parallelism, Lean proofs, Python syntax";
