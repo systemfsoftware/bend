@@ -36,6 +36,7 @@ function allow(at: string | RegExp, cap = Infinity): void {
 
 allow(/^\.github\/ISSUE_TEMPLATE\/(bug|feature|config)\.yml$/);
 allow(".github/workflows/repo-gate.yml");
+allow(".github/workflows/nix-cache-push.yml");
 allow(".gitattributes");
 allow(".gitignore");
 allow("AGENTS.md");
@@ -44,6 +45,7 @@ allow("README.md", 4000);
 allow("WONTFIX.txt");
 allow("LICENSE");
 allow("flake.nix");
+allow("flake.lock");
 allow("bend2/base.bend");
 allow("bend2/bend.ts", 48000);
 allow("bend2/comp.ts", 66000);
